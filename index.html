@@ -14,6 +14,8 @@
       --accent: #22b8cf;
       --accent-text: #06131a;
       --border: #263c50;
+      --ok: #2ecc71;
+      --warn: #e74c3c;
     }
 
     body.day-mode {
@@ -25,6 +27,8 @@
       --accent: #0c8599;
       --accent-text: #ffffff;
       --border: #cbd8e3;
+      --ok: #1e8449;
+      --warn: #c0392b;
     }
 
     * { box-sizing: border-box; }
@@ -56,9 +60,18 @@
       font-size: 1.15rem;
     }
 
+    h2 {
+      margin-top: 0;
+      font-size: 1.05rem;
+    }
+
     .sub {
       font-size: 0.8rem;
       color: var(--muted);
+    }
+
+    button, select, input {
+      font-family: inherit;
     }
 
     button {
@@ -99,23 +112,26 @@
       margin-bottom: 14px;
     }
 
-    .search-input {
+    .search-input, select, .num-input {
       width: 100%;
       padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
+    }
+
+    .search-input {
       margin-bottom: 12px;
     }
 
-    .hotspot-grid {
+    .hotspot-grid, .two-col {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
       gap: 12px;
     }
 
-    .spot-card {
+    .spot-card, .inner-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -154,6 +170,34 @@
       margin-top: 8px;
       font-size: 0.85rem;
     }
+
+    .verdict {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+    }
+
+    .verdict.legal {
+      color: var(--ok);
+    }
+
+    .verdict.illegal {
+      color: var(--warn);
+    }
+
+    .rig-row {
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
   </style>
 </head>
 <body>
@@ -179,13 +223,51 @@
       <div id="filterReadout" class="sub">Water: All Waters | Platform: All</div>
     </div>
 
-    <div id="appContent">
-      <section class="section-card">
-        <h2 style="margin-top:0;font-size:1.05rem;">Gippsland &amp; Victoria Hotspots</h2>
-        <input id="spotSearch" class="search-input" type="search" placeholder="Search lake, river, pier, region, or species..." />
-        <div id="hotspotGrid" class="hotspot-grid"></div>
-      </section>
-    </div>
+    <section class="section-card">
+      <h2>Gippsland &amp; Victoria Hotspots</h2>
+      <input id="spotSearch" class="search-input" type="search" placeholder="Search lake, river, pier, region, or species..." />
+      <div id="hotspotGrid" class="hotspot-grid"></div>
+    </section>
+
+    <section class="section-card">
+      <h2>VFA Size, Bag &amp; Slot Checker</h2>
+      <div class="two-col">
+        <div class="inner-box">
+          <label for="ruleSpecies">Species</label>
+          <select id="ruleSpecies"></select>
+
+          <label for="fishLength" style="margin-top:10px;">Measured Length (cm, snout to tail tip)</label>
+          <input id="fishLength" class="num-input" type="number" min="0" max="200" step="0.5" value="35" />
+          <input id="fishSlider" type="range" min="0" max="150" step="0.5" value="35" style="width:100%;margin-top:8px;" />
+
+          <div id="lengthVerdict" class="verdict"></div>
+        </div>
+
+        <div class="inner-box" id="ruleDetails"></div>
+      </div>
+      <div class="sub" style="margin-top:10px;">
+        Always double-check current VFA rules before keeping fish—special area rules, seasonal closures, and limits can change.
+      </div>
+    </section>
+
+    <section class="section-card">
+      <h2>Rig &amp; Lure Selector</h2>
+      <div class="two-col">
+        <div class="inner-box">
+          <label for="rigSpecies">Target Species</label>
+          <select id="rigSpecies"></select>
+
+          <label for="rigStyle" style="margin-top:10px;">Approach</label>
+          <select id="rigStyle">
+            <option value="lures">Casting Lures / Soft Plastics</option>
+            <option value="bait">Natural Bait</option>
+            <option value="troll">Kayak / Boat Trolling</option>
+          </select>
+        </div>
+
+        <div class="inner-box" id="rigOutput"></div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -262,12 +344,166 @@
       }
     ];
 
+    const SPECIES_DATA = [
+      {
+        id: "aus_bass",
+        name: "Australian Bass",
+        water: "fresh",
+        minCm: 27,
+        maxCm: null,
+        bagText: "Combined 5 with estuary perch/hybrids (max 2 Australian bass in most waters; 5 at Lake Bullen Merri)",
+        note: "Check any specific river/impoundment notices before keeping.",
+        rigs: {
+          lures: { rod: "6'6\"–7'2\" Light / Medium-Light (2–4kg or 3–6lb)", line: "6–10lb braid + 6–10lb fluorocarbon leader", picks: "Small spinnerbaits, soft plastics (2.5\"–3.5\" grubs/minnows), surface walkers, micro blades", tip: "Cast tight to timber, overhanging banks, and rocky edges early and late." },
+          bait: { rod: "6'6\"–7' Light spin (2–4kg)", line: "6–8lb mono or braid + 6lb leader", picks: "Live shrimp, yabbies, scrub worms, or bardi grubs", tip: "Keep drag light and let bites develop around snags." },
+          troll: { rod: "6'6\"–7' Light spin/baitcast", line: "8–12lb braid + 8–12lb leader", picks: "50–70mm shallow-to-medium diving bibbed lures", tip: "Troll parallel to timberlines and bank drop-offs at a steady slow crawl." }
+        }
+      },
+      {
+        id: "redfin",
+        name: "Redfin",
+        water: "fresh",
+        minCm: null,
+        maxCm: null,
+        bagText: "No size or bag limit in Victoria",
+        note: "VFA encourages anglers not to return redfin alive; do not move live fish between waters.",
+        rigs: {
+          lures: { rod: "6'6\"–7'2\" Ultralight / Light (1–3kg)", line: "4–6lb braid + 4–6lb fluorocarbon leader", picks: "2\"–3\" grub/paddle-tail plastics on 1/16–1/8oz jigheads, metal slices, small hardbodies", tip: "Hop plastics along weed edges and drop-offs; once you find a school, fan-cast around it." },
+          bait: { rod: "6'6\"–7' Light spin (2–4kg)", line: "6lb mono or braid", picks: "Worms, minnows, or small strips of bait under a float or running sinker", tip: "Work around sunken branches, jetties, and weedbeds." },
+          troll: { rod: "6'6\"–7' Light spin", line: "6–8lb braid + 6lb leader", picks: "40–60mm minnows or small blades", tip: "Troll over points and submerged structure at moderate pace." }
+        }
+      },
+      {
+        id: "trout",
+        name: "Rainbow / Brown Trout",
+        water: "fresh",
+        minCm: null,
+        maxCm: null,
+        bagText: "5 salmonids per day (lake/river/stream rules vary—check VFA water-specific rules)",
+        note: "River seasonal closures and specific lake/stream size or bag exceptions apply in Victoria.",
+        rigs: {
+          lures: { rod: "6'6\"–7'4\" Ultralight / Light (1–3kg)", line: "3–6lb braid + 3–6lb fluorocarbon leader", picks: "Inline spinners, metal spoons/slices, 40–60mm minnow hardbodies, 2\"–2.5\" soft plastics", tip: "Use stealthy casts along banks, rocky points, and inflow areas." },
+          bait: { rod: "7'–8' Light spin", line: "4–6lb mono or braid", picks: "PowerBait, mudeyes, scrub worms, or maggots", tip: "Keep bait suspended or lightly weighted near weedlines and drop-offs." },
+          troll: { rod: "6'6\"–7'2\" Light spin", line: "4–8lb braid + 4–8lb leader", picks: "Tassie-style/wing lures, small minnows, or soft plastics on light jigheads", tip: "Troll 20–35m behind the kayak/boat across open coves and edges." }
+        }
+      },
+      {
+        id: "murray_cod",
+        name: "Murray Cod",
+        water: "fresh",
+        minCm: 55,
+        maxCm: 75,
+        bagText: "55–75 cm slot limit; 1 in rivers, 2 in listed lakes/impoundments & urban lakes",
+        note: "Closed season 1 Sep–30 Nov in most waters, with listed exceptions (such as Lake Eildon & Lake Nillahcootie). Keep whole/carcass on water.",
+        rigs: {
+          lures: { rod: "6'6\"–7'2\" Medium-Heavy / Heavy (6–15kg)", line: "20–40lb braid + 20–40lb fluorocarbon/mono leader", picks: "Large spinnerbaits, swimbaits, bibbed/lipless hardbodies, surface crawlers at dusk", tip: "Work heavy timber and rocky banks methodically with solid hooksets." },
+          bait: { rod: "7' Heavy spin/baitcast", line: "20–30lb mono or braid", picks: "Large bardi grubs, yabbies, cheese/chicken baits, or scrub worms", tip: "Fish near snag pockets and watch line closely for subtle pickups." },
+          troll: { rod: "6'6\"–7' Medium-Heavy / Heavy", line: "20–40lb braid + 20–40lb leader", picks: "Deep-diving hardbodies matched to timber/bank depth", tip: "Keep lures ticking just clear of major snags and check depth sounder regularly." }
+        }
+      },
+      {
+        id: "black_bream",
+        name: "Black Bream",
+        water: "estuary",
+        minCm: 28,
+        maxCm: 38,
+        bagText: "Bag 7 in Gippsland Lakes & tributaries (38 cm max size); 10 combined elsewhere (28 cm min)",
+        note: "Gippsland Lakes special rules exclude Lake Tyers. Keep whole or in carcass form until away from the water.",
+        rigs: {
+          lures: { rod: "6'8\"–7'2\" Light / Ultralight (1–3kg)", line: "4–8lb braid + 4–8lb fluorocarbon leader", picks: "60–90mm shrimp/worm/grub plastics on light jigheads, small crankbaits, topwater walkers", tip: "Slow-roll or hop along oyster racks, bridge pylons, channel edges, and snags." },
+          bait: { rod: "6'8\"–7'2\" Light spin (2–4kg)", line: "4–8lb mono or braid + 4–8lb leader", picks: "Yabbies, prawns, sandworm/tube worm, or pilchard strips", tip: "Use a lightly weighted or running sinker rig and leave the bail/drag free for nervous bites." },
+          troll: { rod: "6'6\"–7' Light spin", line: "4–6lb braid + 6lb leader", picks: "40–65mm shallow/mid diving crankbaits", tip: "Troll slowly along shallow flats and channel drop-offs." }
+        }
+      },
+      {
+        id: "dusky_flathead",
+        name: "Dusky Flathead",
+        water: "estuary",
+        minCm: 30,
+        maxCm: 55,
+        bagText: "30–55 cm slot limit; bag 5",
+        note: "Release fish under 30 cm and over 55 cm. Keep whole or in carcass form until away from the water.",
+        rigs: {
+          lures: { rod: "7'–7'6\" Light / Medium-Light (2–5kg)", line: "6–12lb braid + 8–15lb fluorocarbon leader", picks: "3\"–5\" paddle-tail or curl-tail soft plastics, vibes, trolling minnows", tip: "Double-hop plastics across sand/weed edges and channel drop-offs." },
+          bait: { rod: "7' Light / Medium spin", line: "8–12lb mono or braid + 12lb leader", picks: "Whole sprats/whitebait, pilchard strips, prawns, or soft plastics", tip: "Drift or cast along tide lines and sandbars; pause before setting the hook." },
+          troll: { rod: "6'8\"–7'4\" Light / Medium-Light", line: "8–12lb braid + 10–15lb leader", picks: "70–110mm diving minnows or soft plastics", tip: "Troll sand edges and drop-offs at ~1.5–2.5 knots." }
+        }
+      },
+      {
+        id: "kg_whiting",
+        name: "King George Whiting",
+        water: "salt",
+        minCm: 27,
+        maxCm: null,
+        bagText: "Bag 20",
+        note: "Keep whole or in carcass form until away from the water.",
+        rigs: {
+          lures: { rod: "7'–7'6\" Ultralight / Light (1–3kg)", line: "4–6lb braid + 4–6lb fluorocarbon leader", picks: "Small worm/squid soft plastics or micro vibes over sand/seagrass", tip: "Work slowly over sandy patches bordering seagrass beds on moving tides." },
+          bait: { rod: "7'–8' Light spin tip (2–4kg)", line: "4–8lb braid/mono + 4–8lb leader", picks: "Pipis, bass yabbies, squid strips, or mussels on long-shank/circle hooks", tip: "Use a running sinker or paternoster rig and keep bait moving gently in the current." },
+          troll: { rod: "7' Light spin", line: "4–6lb braid + 6lb leader", picks: "Small blades or micro minnows", tip: "Slow drift/troll over open sand/weed margins when casting isn't practical." }
+        }
+      },
+      {
+        id: "snapper",
+        name: "Snapper",
+        water: "salt",
+        minCm: 28,
+        maxCm: null,
+        bagText: "Bag 10 (no more than 3 fish 40 cm or over)",
+        note: "Keep whole or in carcass form until away from the water.",
+        rigs: {
+          lures: { rod: "6'10\"–7'4\" Light / Medium (3–7kg)", line: "10–15lb braid + 10–16lb fluorocarbon leader", picks: "3\"–5\" jerkshads/curl-tails, slow vibes, or micro jigs", tip: "Cast into current and let plastics sink to the bottom near reef/channel edges." },
+          bait: { rod: "7'–8' Medium spin (4–8kg)", line: "10–20lb braid + 12–20lb leader", picks: "Pilchards, squid, silver whiting, or prawns", tip: "Match sinker weight to tide run and fish dawn/dusk or tide changes." },
+          troll: { rod: "6'8\"–7'2\" Medium spin", line: "12–15lb braid + 15lb leader", picks: "Diving hardbodies or slow-trolled plastics", tip: "Troll depth contours and reef edges where sounder marks show fish." }
+        }
+      },
+      {
+        id: "calamari",
+        name: "Southern Calamari",
+        water: "salt",
+        minCm: null,
+        maxCm: null,
+        bagText: "Bag 10 (combined squid/cuttlefish limits apply—check VFA guide)",
+        note: "Keep calm when lifting aboard so ink stays in the water.",
+        rigs: {
+          lures: { rod: "7'6\"–8'6\" Squid / Light spin (PE 0.4–0.8 / 2–4kg)", line: "6–10lb braid + 8–12lb fluorocarbon leader", picks: "Size 2.0–3.5 egi squid jigs (natural/prawn tones in clear water, bright/pink in dirty/low light)", tip: "Cast over seagrass beds, let the jig sink on a semi-slack line, then lift with crisp twitches and pause." },
+          bait: { rod: "7'–8' Light spin", line: "8–12lb braid/mono", picks: "Squid spike/jag rig baited with pilchard or garfish", tip: "Suspend under a float or fish near pier lights and weed edges." },
+          troll: { rod: "7'–8' Light spin", line: "6–10lb braid + 8–10lb leader", picks: "Squid jigs (size 2.5–3.0)", tip: "Slow-tow jigs just above seagrass tops at minimal speed." }
+        }
+      }
+    ];
+
     const themeToggle = document.getElementById("themeToggle");
     const waterBtns = document.querySelectorAll(".water-btn");
     const platformBtn = document.getElementById("platformBtn");
     const readout = document.getElementById("filterReadout");
     const spotSearch = document.getElementById("spotSearch");
     const hotspotGrid = document.getElementById("hotspotGrid");
+
+    const ruleSpecies = document.getElementById("ruleSpecies");
+    const fishLength = document.getElementById("fishLength");
+    const fishSlider = document.getElementById("fishSlider");
+    const lengthVerdict = document.getElementById("lengthVerdict");
+    const ruleDetails = document.getElementById("ruleDetails");
+
+    const rigSpecies = document.getElementById("rigSpecies");
+    const rigStyle = document.getElementById("rigStyle");
+    const rigOutput = document.getElementById("rigOutput");
+
+    function populateSpeciesSelects() {
+      const optionsHtml = SPECIES_DATA.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
+      ruleSpecies.innerHTML = optionsHtml;
+      rigSpecies.innerHTML = optionsHtml;
+    }
+
+    function syncSpeciesWithWaterFilter() {
+      if (state.water === "all") return;
+      const match = SPECIES_DATA.find((s) => s.water === state.water);
+      if (match) {
+        ruleSpecies.value = match.id;
+        rigSpecies.value = match.id;
+      }
+    }
 
     function updateReadout() {
       const waterLabels = {
@@ -318,6 +554,58 @@
         .join("");
     }
 
+    function renderRuleChecker() {
+      const sp = SPECIES_DATA.find((s) => s.id === ruleSpecies.value) || SPECIES_DATA[0];
+      const len = Math.max(0, parseFloat(fishLength.value) || 0);
+
+      let statusText = "Legal size (no minimum/maximum restriction)";
+      let isLegal = true;
+
+      if (sp.minCm !== null && len < sp.minCm) {
+        statusText = `Undersized — needs at least ${sp.minCm} cm`;
+        isLegal = false;
+      } else if (sp.maxCm !== null && len > sp.maxCm) {
+        statusText = `Over maximum/slot (${sp.maxCm} cm) — release`;
+        isLegal = false;
+      } else if (sp.minCm !== null && sp.maxCm !== null) {
+        statusText = `Within ${sp.minCm}–${sp.maxCm} cm slot (check bag & area rules)`;
+        isLegal = true;
+      } else if (sp.minCm !== null) {
+        statusText = `At or above ${sp.minCm} cm minimum`;
+        isLegal = true;
+      }
+
+      lengthVerdict.textContent = `${len} cm ${sp.name}: ${statusText}`;
+      lengthVerdict.className = `verdict ${isLegal ? "legal" : "illegal"}`;
+
+      const sizeSummary =
+        sp.minCm && sp.maxCm
+          ? `${sp.minCm} cm – ${sp.maxCm} cm slot`
+          : sp.minCm
+          ? `${sp.minCm} cm minimum`
+          : "No size limit";
+
+      ruleDetails.innerHTML = `
+        <div class="spot-name" style="margin-bottom:8px;">${sp.name}</div>
+        <div class="rig-row"><strong>Size Limit:</strong> ${sizeSummary}</div>
+        <div class="rig-row"><strong>Bag Limit:</strong> ${sp.bagText}</div>
+        <div class="spot-tip"><strong>Notes:</strong> ${sp.note}</div>
+      `;
+    }
+
+    function renderRigSelector() {
+      const sp = SPECIES_DATA.find((s) => s.id === rigSpecies.value) || SPECIES_DATA[0];
+      const rig = sp.rigs[rigStyle.value] || sp.rigs.lures;
+
+      rigOutput.innerHTML = `
+        <div class="spot-name" style="margin-bottom:8px;">${sp.name} Setup</div>
+        <div class="rig-row"><strong>Rod:</strong> ${rig.rod}</div>
+        <div class="rig-row"><strong>Line &amp; Leader:</strong> ${rig.line}</div>
+        <div class="rig-row"><strong>Lures / Baits:</strong> ${rig.picks}</div>
+        <div class="spot-tip"><strong>How to Work It:</strong> ${rig.tip}</div>
+      `;
+    }
+
     themeToggle.addEventListener("click", () => {
       state.dayMode = !state.dayMode;
       document.body.classList.toggle("day-mode", state.dayMode);
@@ -329,8 +617,11 @@
         waterBtns.forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.water = btn.dataset.water;
+        syncSpeciesWithWaterFilter();
         updateReadout();
         renderHotspots();
+        renderRuleChecker();
+        renderRigSelector();
       });
     });
 
@@ -350,8 +641,24 @@
     });
 
     spotSearch.addEventListener("input", renderHotspots);
+    ruleSpecies.addEventListener("change", renderRuleChecker);
+    fishLength.addEventListener("input", () => {
+      fishSlider.value = Math.min(150, Math.max(0, parseFloat(fishLength.value) || 0));
+      renderRuleChecker();
+    });
+    fishSlider.addEventListener("input", () => {
+      fishLength.value = fishSlider.value;
+      renderRuleChecker();
+    });
+
+    rigSpecies.addEventListener("change", renderRigSelector);
+    rigStyle.addEventListener("change", renderRigSelector);
+
+    populateSpeciesSelects();
     updateReadout();
     renderHotspots();
+    renderRuleChecker();
+    renderRigSelector();
   </script>
 </body>
 </html>
