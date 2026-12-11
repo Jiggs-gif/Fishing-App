@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VIC Angler — Victoria Fishing Companion</title>
+  <style>
+    :root {
+      --bg: #0b131b;
+      --surface: #13202c;
+      --surface-2: #1a2b3b;
+      --text: #eef5fa;
+      --muted: #98b0c4;
+      --accent: #22b8cf;
+      --accent-text: #06131a;
+      --border: #263c50;
+    }
+
+    body.day-mode {
+      --bg: #f3f7fa;
+      --surface: #ffffff;
+      --surface-2: #e8eff5;
+      --text: #10202b;
+      --muted: #4b6375;
+      --accent: #0c8599;
+      --accent-text: #ffffff;
+      --border: #cbd8e3;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+
+    button.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>VIC Angler</h1>
+      <div class="sub">Gippsland &amp; Victoria • Fresh, Estuary &amp; Salt</div>
+    </div>
+    <button id="themeToggle" type="button">Day Mode</button>
+  </header>
+
+  <main>
+    <div class="filter-bar" aria-label="Water and platform filters">
+      <button class="water-btn active" data-water="all" type="button">All Waters</button>
+      <button class="water-btn" data-water="fresh" type="button">Freshwater</button>
+      <button class="water-btn" data-water="estuary" type="button">Estuary</button>
+      <button class="water-btn" data-water="salt" type="button">Saltwater</button>
+      <button id="platformBtn" data-platform="all" type="button">Platform: All</button>
+    </div>
+
+    <div class="section-card">
+      <strong>Active Filter State:</strong>
+      <div id="filterReadout" class="sub">Water: All Waters | Platform: All</div>
+    </div>
+
+    <div id="appContent"></div>
+  </main>
+
+  <script>
+    const state = {
+      water: "all",
+      platform: "all",
+      dayMode: false
+    };
+
+    const themeToggle = document.getElementById("themeToggle");
+    const waterBtns = document.querySelectorAll(".water-btn");
+    const platformBtn = document.getElementById("platformBtn");
+    const readout = document.getElementById("filterReadout");
+
+    function updateReadout() {
+      const waterLabels = {
+        all: "All Waters",
+        fresh: "Freshwater",
+        estuary: "Estuary",
+        salt: "Saltwater"
+      };
+      const platformLabels = {
+        all: "All",
+        kayak: "Kayak / Boat",
+        land: "Land-Based / Pier"
+      };
+      readout.textContent = `Water: ${waterLabels[state.water]} | Platform: ${platformLabels[state.platform]}`;
+    }
+
+    themeToggle.addEventListener("click", () => {
+      state.dayMode = !state.dayMode;
+      document.body.classList.toggle("day-mode", state.dayMode);
+      themeToggle.textContent = state.dayMode ? "Night Mode" : "Day Mode";
+    });
+
+    waterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        waterBtns.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.water = btn.dataset.water;
+        updateReadout();
+        document.dispatchEvent(new CustomEvent("vicangler:filterchange"));
+      });
+    });
+
+    platformBtn.addEventListener("click", () => {
+      const order = ["all", "kayak", "land"];
+      const next = order[(order.indexOf(state.platform) + 1) % order.length];
+      state.platform = next;
+      platformBtn.classList.toggle("active", next !== "all");
+      const labels = {
+        all: "Platform: All",
+        kayak: "Platform: Kayak / Boat",
+        land: "Platform: Land-Based / Pier"
+      };
+      platformBtn.textContent = labels[next];
+      updateReadout();
+      document.dispatchEvent(new CustomEvent("vicangler:filterchange"));
+    });
+
+    updateReadout();
+  </script>
+</body>
+</html>
