@@ -98,6 +98,62 @@
       padding: 16px;
       margin-bottom: 14px;
     }
+
+    .search-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    .hotspot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+
+    .spot-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .spot-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    .spot-name {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .tag {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .spot-meta {
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .spot-tip {
+      margin-top: 8px;
+      font-size: 0.85rem;
+    }
   </style>
 </head>
 <body>
@@ -123,7 +179,13 @@
       <div id="filterReadout" class="sub">Water: All Waters | Platform: All</div>
     </div>
 
-    <div id="appContent"></div>
+    <div id="appContent">
+      <section class="section-card">
+        <h2 style="margin-top:0;font-size:1.05rem;">Gippsland &amp; Victoria Hotspots</h2>
+        <input id="spotSearch" class="search-input" type="search" placeholder="Search lake, river, pier, region, or species..." />
+        <div id="hotspotGrid" class="hotspot-grid"></div>
+      </section>
+    </div>
   </main>
 
   <script>
@@ -133,10 +195,79 @@
       dayMode: false
     };
 
+    const HOTSPOTS = [
+      {
+        name: "Blue Rock Lake",
+        region: "West Gippsland",
+        water: "fresh",
+        platforms: ["kayak", "land"],
+        species: "Australian Bass, Rainbow & Brown Trout, Redfin",
+        tip: "Fish timbered edges and drop-offs for bass and trout; launch from Old Tanjil Rd or Spillway Rd."
+      },
+      {
+        name: "Gippsland Lakes (Mitchell / Nicholson / Lakes Entrance)",
+        region: "East Gippsland",
+        water: "estuary",
+        platforms: ["kayak", "land"],
+        species: "Black Bream, Dusky Flathead, Mullet, Tailor",
+        tip: "Work river mouths, channels, and jetty pylons with small hardbodies, soft plastics, or natural baits."
+      },
+      {
+        name: "Anderson Inlet (Inverloch)",
+        region: "South Gippsland",
+        water: "estuary",
+        platforms: ["kayak", "land"],
+        species: "Dusky Flathead, Black Bream, King George Whiting, Mullet",
+        tip: "Drift sand flats and weed edges on tide movement for flathead and whiting."
+      },
+      {
+        name: "Bemm River & Mallacoota",
+        region: "Far East Gippsland",
+        water: "estuary",
+        platforms: ["kayak", "land"],
+        species: "Black Bream, Dusky Flathead, Luderick, Tailor",
+        tip: "Focus on snags, shallow sandbars, and entrance channels early or late in the day."
+      },
+      {
+        name: "Tooradin & Corinella / Phillip Island Piers",
+        region: "Western Port",
+        water: "salt",
+        platforms: ["kayak", "land"],
+        species: "Snapper, King George Whiting, Southern Calamari, Australian Salmon",
+        tip: "Fish moving tides around channels, seagrass beds, and pier pylons."
+      },
+      {
+        name: "Port Phillip Bay Piers & Reefs",
+        region: "Port Phillip",
+        water: "salt",
+        platforms: ["kayak", "land"],
+        species: "Southern Calamari, Pinky Snapper, Flathead, Australian Salmon",
+        tip: "Cast squid jigs over weed patches and fish rock/reef edges on dawn or dusk tides."
+      },
+      {
+        name: "Lake Eildon",
+        region: "High Country",
+        water: "fresh",
+        platforms: ["kayak", "land"],
+        species: "Murray Cod, Golden Perch, Rainbow & Brown Trout, Redfin",
+        tip: "Troll or cast submerged timber and rocky points for cod and golden perch; work coves for trout and redfin."
+      },
+      {
+        name: "Lake Nillahcootie",
+        region: "North East / High Country",
+        water: "fresh",
+        platforms: ["kayak", "land"],
+        species: "Rainbow & Brown Trout, Redfin, Golden Perch, Macquarie Perch",
+        tip: "Great kayak and shore water for trout and redfin along weedlines, rocky banks, and drowned timber."
+      }
+    ];
+
     const themeToggle = document.getElementById("themeToggle");
     const waterBtns = document.querySelectorAll(".water-btn");
     const platformBtn = document.getElementById("platformBtn");
     const readout = document.getElementById("filterReadout");
+    const spotSearch = document.getElementById("spotSearch");
+    const hotspotGrid = document.getElementById("hotspotGrid");
 
     function updateReadout() {
       const waterLabels = {
@@ -153,6 +284,40 @@
       readout.textContent = `Water: ${waterLabels[state.water]} | Platform: ${platformLabels[state.platform]}`;
     }
 
+    function renderHotspots() {
+      const q = spotSearch.value.trim().toLowerCase();
+      const filtered = HOTSPOTS.filter((spot) => {
+        const matchesWater = state.water === "all" || spot.water === state.water;
+        const matchesPlatform = state.platform === "all" || spot.platforms.includes(state.platform);
+        const matchesQuery =
+          !q ||
+          spot.name.toLowerCase().includes(q) ||
+          spot.region.toLowerCase().includes(q) ||
+          spot.species.toLowerCase().includes(q);
+        return matchesWater && matchesPlatform && matchesQuery;
+      });
+
+      if (!filtered.length) {
+        hotspotGrid.innerHTML = `<div class="sub">No hotspots match those filters yet. Try clearing the search or switching water/platform.</div>`;
+        return;
+      }
+
+      hotspotGrid.innerHTML = filtered
+        .map(
+          (spot) => `
+          <article class="spot-card">
+            <div class="spot-top">
+              <div class="spot-name">${spot.name}</div>
+              <span class="tag">${spot.region}</span>
+            </div>
+            <div class="spot-meta"><strong>Targets:</strong> ${spot.species}</div>
+            <div class="spot-tip">${spot.tip}</div>
+          </article>
+        `
+        )
+        .join("");
+    }
+
     themeToggle.addEventListener("click", () => {
       state.dayMode = !state.dayMode;
       document.body.classList.toggle("day-mode", state.dayMode);
@@ -165,7 +330,7 @@
         btn.classList.add("active");
         state.water = btn.dataset.water;
         updateReadout();
-        document.dispatchEvent(new CustomEvent("vicangler:filterchange"));
+        renderHotspots();
       });
     });
 
@@ -181,10 +346,12 @@
       };
       platformBtn.textContent = labels[next];
       updateReadout();
-      document.dispatchEvent(new CustomEvent("vicangler:filterchange"));
+      renderHotspots();
     });
 
+    spotSearch.addEventListener("input", renderHotspots);
     updateReadout();
+    renderHotspots();
   </script>
 </body>
 </html>
