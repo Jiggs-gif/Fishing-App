@@ -84,10 +84,15 @@
       font-weight: 600;
     }
 
-    button.active {
+    button.active, button.primary {
       background: var(--accent);
       color: var(--accent-text);
       border-color: var(--accent);
+    }
+
+    button.danger {
+      padding: 5px 9px;
+      font-size: 0.78rem;
     }
 
     main {
@@ -96,7 +101,7 @@
       padding: 16px;
     }
 
-    .filter-bar {
+    .filter-bar, .action-row {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -112,7 +117,7 @@
       margin-bottom: 14px;
     }
 
-    .search-input, select, .num-input {
+    .search-input, select, .num-input, .text-input {
       width: 100%;
       padding: 10px 12px;
       border-radius: 8px;
@@ -131,7 +136,7 @@
       gap: 12px;
     }
 
-    .spot-card, .inner-box {
+    .spot-card, .inner-box, .log-item {
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -197,6 +202,25 @@
       font-size: 0.82rem;
       color: var(--muted);
       margin-bottom: 4px;
+      margin-top: 8px;
+    }
+
+    label:first-child {
+      margin-top: 0;
+    }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
     }
   </style>
 </head>
@@ -236,7 +260,7 @@
           <label for="ruleSpecies">Species</label>
           <select id="ruleSpecies"></select>
 
-          <label for="fishLength" style="margin-top:10px;">Measured Length (cm, snout to tail tip)</label>
+          <label for="fishLength">Measured Length (cm, snout to tail tip)</label>
           <input id="fishLength" class="num-input" type="number" min="0" max="200" step="0.5" value="35" />
           <input id="fishSlider" type="range" min="0" max="150" step="0.5" value="35" style="width:100%;margin-top:8px;" />
 
@@ -257,7 +281,7 @@
           <label for="rigSpecies">Target Species</label>
           <select id="rigSpecies"></select>
 
-          <label for="rigStyle" style="margin-top:10px;">Approach</label>
+          <label for="rigStyle">Approach</label>
           <select id="rigStyle">
             <option value="lures">Casting Lures / Soft Plastics</option>
             <option value="bait">Natural Bait</option>
@@ -268,9 +292,43 @@
         <div class="inner-box" id="rigOutput"></div>
       </div>
     </section>
+
+    <section class="section-card">
+      <h2>Catch Log</h2>
+      <form id="catchForm" class="two-col">
+        <div class="inner-box">
+          <label for="catchSpecies">Species</label>
+          <input id="catchSpecies" class="text-input" type="text" placeholder="e.g. Australian Bass, Black Bream, Calamari" required />
+
+          <label for="catchLength">Length (cm, optional)</label>
+          <input id="catchLength" class="num-input" type="number" min="0" max="250" step="0.5" placeholder="e.g. 34" />
+
+          <label for="catchSpot">Spot / Location</label>
+          <input id="catchSpot" class="text-input" type="text" placeholder="e.g. Blue Rock Lake, Anderson Inlet" required />
+        </div>
+
+        <div class="inner-box">
+          <label for="catchLure">Lure / Bait / Notes</label>
+          <input id="catchLure" class="text-input" type="text" placeholder="e.g. 2.5&quot; grub on 1/8oz jighead, yabby" />
+
+          <label for="catchDate">Date</label>
+          <input id="catchDate" class="text-input" type="date" />
+
+          <div class="action-row" style="margin-top:12px;margin-bottom:0;">
+            <button type="submit" class="primary">Save Catch</button>
+            <button type="button" id="exportCsvBtn">Export CSV</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="catchStats" class="sub" style="margin-top:12px;"></div>
+      <div id="catchList" class="log-list"></div>
+    </section>
   </main>
 
   <script>
+    const STORAGE_KEY = "vic_angler_catches_v1";
+
     const state = {
       water: "all",
       platform: "all",
@@ -490,6 +548,80 @@
     const rigStyle = document.getElementById("rigStyle");
     const rigOutput = document.getElementById("rigOutput");
 
+    const catchForm = document.getElementById("catchForm");
+    const catchSpecies = document.getElementById("catchSpecies");
+    const catchLength = document.getElementById("catchLength");
+    const catchSpot = document.getElementById("catchSpot");
+    const catchLure = document.getElementById("catchLure");
+    const catchDate = document.getElementById("catchDate");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const catchStats = document.getElementById("catchStats");
+    const catchList = document.getElementById("catchList");
+
+    function loadCatches() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCatches(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function renderCatches() {
+      const catches = loadCatches();
+      catchStats.textContent = `Logged catches: ${catches.length} (saved in this browser)`;
+
+      if (!catches.length) {
+        catchList.innerHTML = `<div class="sub">No catches logged yet. Add one above after your next session.</div>`;
+        return;
+      }
+
+      catchList.innerHTML = catches
+        .map(
+          (item, idx) => `
+          <div class="log-item">
+            <div>
+              <strong>${item.species}</strong>${item.length ? ` — ${item.length} cm` : ""}
+              <div class="sub">${item.spot}${item.date ? ` • ${item.date}` : ""}${item.lure ? ` • ${item.lure}` : ""}</div>
+            </div>
+            <button type="button" class="danger" data-del="${idx}">Delete</button>
+          </div>
+        `
+        )
+        .join("");
+
+      catchList.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.del);
+          const updated = loadCatches().filter((_, index) => index !== i);
+          saveCatches(updated);
+          renderCatches();
+        });
+      });
+    }
+
+    function exportCatchesCsv() {
+      const catches = loadCatches();
+      if (!catches.length) return;
+      const rows = [["Date", "Species", "Length_cm", "Spot", "Lure_or_Notes"]];
+      catches.forEach((c) => {
+        rows.push([c.date || "", c.species || "", c.length || "", c.spot || "", c.lure || ""]);
+      });
+      const csv = rows
+        .map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(","))
+        .join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "vic-angler-catches.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     function populateSpeciesSelects() {
       const optionsHtml = SPECIES_DATA.map((s) => `<option value="${s.id}">${s.name}</option>`).join("");
       ruleSpecies.innerHTML = optionsHtml;
@@ -654,11 +786,39 @@
     rigSpecies.addEventListener("change", renderRigSelector);
     rigStyle.addEventListener("change", renderRigSelector);
 
+    catchForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const species = catchSpecies.value.trim();
+      const spot = catchSpot.value.trim();
+      if (!species || !spot) return;
+
+      const entry = {
+        species,
+        length: catchLength.value ? parseFloat(catchLength.value) : "",
+        spot,
+        lure: catchLure.value.trim(),
+        date: catchDate.value || new Date().toISOString().slice(0, 10)
+      };
+
+      const existing = loadCatches();
+      existing.unshift(entry);
+      saveCatches(existing);
+      catchSpecies.value = "";
+      catchLength.value = "";
+      catchSpot.value = "";
+      catchLure.value = "";
+      renderCatches();
+    });
+
+    exportCsvBtn.addEventListener("click", exportCatchesCsv);
+
+    catchDate.value = new Date().toISOString().slice(0, 10);
     populateSpeciesSelects();
     updateReadout();
     renderHotspots();
     renderRuleChecker();
     renderRigSelector();
+    renderCatches();
   </script>
 </body>
 </html>
